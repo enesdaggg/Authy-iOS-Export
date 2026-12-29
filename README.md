@@ -17,19 +17,21 @@ Use it only with your own Authy account.
 ```mermaid
 flowchart LR
     A[Authy on iOS] -->|encrypted list| B[mitmproxy]
-    B -->|capture| C[authy-export]
+    B -->|authenticator_tokens.json| C[authy-export]
     C -->|encrypted backup| D[2FAS Auth or Aegis]
 ```
 
 ## Commands
 
+`authenticator_tokens.json` is the encrypted account list that you save from mitmproxy in step 2. The commands read it but never change it.
+
 | Command | What it does |
 | --- | --- |
-| `authy-export check CAPTURE` | Tests the backup password and lists accounts that cannot be decrypted |
-| `authy-export 2fas CAPTURE -o FILE.2fas` | Creates an encrypted backup for 2FAS Auth |
-| `authy-export aegis CAPTURE -o FILE.json` | Creates an encrypted backup for Aegis |
-| `authy-export codes FILE` | Shows the current codes of a capture or backup, so you can compare them with your apps |
-| `authy-export sample -o FILE.2fas` | Creates a backup with invented accounts for a trial import |
+| `authy-export check authenticator_tokens.json` | Tests the backup password and lists accounts that cannot be decrypted |
+| `authy-export 2fas authenticator_tokens.json -o accounts.2fas` | Creates an encrypted backup for 2FAS Auth |
+| `authy-export aegis authenticator_tokens.json -o accounts.json` | Creates an encrypted backup for Aegis |
+| `authy-export codes accounts.2fas` | Shows the current codes in a backup, so you can compare them with your apps. Also accepts `authenticator_tokens.json` |
+| `authy-export sample -o sample.2fas` | Creates a backup with invented accounts for a trial import |
 
 `codes` prints a numbered list. This one comes from the sample accounts:
 
@@ -127,7 +129,7 @@ The clocks of both devices must be correct. Keep Authy until every account match
 
 | App | Status |
 | --- | --- |
-| 2FAS Auth on iOS | Import and codes checked on an iPhone with sample accounts, December 2026 |
+| 2FAS Auth on iOS | Import and codes checked on an iPhone with sample accounts, and a real account list imported, December 2026 |
 | 2FAS Auth on Android | Same file format, import not tested |
 | Aegis | Opens with the [decryption script](https://github.com/beemdevelopment/Aegis/blob/master/docs/decrypt.py) of the Aegis project, import in the app not tested |
 
@@ -145,8 +147,9 @@ The clocks of both devices must be correct. Keep Authy until every account match
 
 | Problem | What to do |
 | --- | --- |
-| "No account could be decrypted" | Check the backup password. It is not your Authy PIN or your Twilio password. Spaces and letter case count. If the password is right, the capture may be damaged or incomplete. |
+| "No account could be decrypted" | Check the backup password. It is not your Authy PIN or your Twilio password. Spaces and letter case count. If the password is right, `authenticator_tokens.json` may be damaged or incomplete. |
 | "the seed is not Base32 (the IV may be wrong)" | The password is probably right, but the `unique_iv` value does not belong to this account. Capture the list again. |
+| "missing" or "invalid" value | Authy sent this account without the value, or in a form the tool cannot read. The other accounts are not affected. Capture the list again. If the message stays, add the account to your new app by hand and export the others with `--skip-failed`. |
 | "Passwords can only be typed in an interactive terminal" | Use PowerShell or Windows Terminal instead of Git Bash. |
 | "Same seed" | Two entries are copies of one account. 2FAS keeps only one of them. |
 | Codes differ | Set the clock of both devices automatically and compare again. |

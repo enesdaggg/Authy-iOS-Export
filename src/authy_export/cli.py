@@ -21,6 +21,8 @@ from authy_export.samples import SAMPLE_ACCOUNTS, SAMPLE_PASSWORD
 from authy_export.storage import check_destination, read_json, write_new_file
 from authy_export.totp import generate_code
 
+AUTHY_FILE_HELP = "encrypted account list saved from mitmproxy (authenticator_tokens.json)"
+
 EXIT_OK = 0
 EXIT_FAILURE = 1
 EXIT_INTERRUPTED = 130
@@ -54,14 +56,14 @@ def _build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(title="commands", metavar="COMMAND", required=True)
 
     check = commands.add_parser("check", help="test the backup password without writing a file")
-    check.add_argument("capture", type=Path, help="captured Authy response (JSON)")
+    check.add_argument("capture", type=Path, metavar="AUTHY_FILE", help=AUTHY_FILE_HELP)
     check.set_defaults(run=_run_check)
 
     for command, backup_format in FORMATS.items():
         export = commands.add_parser(
             command, help=f"create an encrypted backup for {backup_format.app}"
         )
-        export.add_argument("capture", type=Path, help="captured Authy response (JSON)")
+        export.add_argument("capture", type=Path, metavar="AUTHY_FILE", help=AUTHY_FILE_HELP)
         export.add_argument(
             "-o", "--output", type=Path, required=True, help=f"new {backup_format.suffix} file"
         )
@@ -80,7 +82,7 @@ def _build_parser() -> argparse.ArgumentParser:
     codes = commands.add_parser(
         "codes", help="show current time-based codes to compare with your apps"
     )
-    codes.add_argument("file", type=Path, help="Authy capture or encrypted backup")
+    codes.add_argument("file", type=Path, help="authenticator_tokens.json or an encrypted backup")
     codes.set_defaults(run=_run_codes)
 
     sample = commands.add_parser("sample", help="create a backup with invented accounts")
