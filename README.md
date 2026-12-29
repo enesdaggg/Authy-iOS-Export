@@ -1,58 +1,172 @@
-# Authy-iOS-MiTM
-Guide to extract authenticator tokens from the Authy iOS app with mitmproxy
+# Authy-iOS-Export
+
+[![CI](https://github.com/enesdaggg/Authy-iOS-Export/actions/workflows/ci.yml/badge.svg)](https://github.com/enesdaggg/Authy-iOS-Export/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+<a href="README.tr.md"><img src="docs/images/flag-tr.svg" alt="" height="14"> Türkçe</a>
+
+Move your own Authy accounts to another authenticator app. Authy has no export feature, so this guide captures the encrypted account list that Authy downloads when you sign in on an iPhone or iPad. The `authy-export` tool then decrypts it with your backup password and creates an encrypted backup for [2FAS Auth](https://2fas.com) or [Aegis](https://getaegis.app).
+
+- Decrypted seeds stay in memory. The only file the tool writes is a password-protected backup.
+- The tool works offline and never replaces an existing file.
+- Accounts that cannot be decrypted are listed by name, so none goes missing unnoticed.
+
+Use it only with your own Authy account.
+
+```mermaid
+flowchart LR
+    A[Authy on iOS] -->|encrypted list| B[mitmproxy]
+    B -->|capture| C[authy-export]
+    C -->|encrypted backup| D[2FAS Auth or Aegis]
+```
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `authy-export check CAPTURE` | Tests the backup password and lists accounts that cannot be decrypted |
+| `authy-export 2fas CAPTURE -o FILE.2fas` | Creates an encrypted backup for 2FAS Auth |
+| `authy-export aegis CAPTURE -o FILE.json` | Creates an encrypted backup for Aegis |
+| `authy-export codes FILE` | Shows the current codes of a capture or backup, so you can compare them with your apps |
+| `authy-export sample -o FILE.2fas` | Creates a backup with invented accounts for a trial import |
+
+`codes` prints a numbered list. This one comes from the sample accounts:
+
+```text
+Valid for 21 more seconds:
+   1   742 224   Sample only
+   2   739 079   Sample with issuer / test@example.com
+   3   137 210   Café with accents
+   4  6082 1293  Sample 8 digits
+```
 
 ## Requirements
--A computer (Windows/Mac/Linux)
 
--An iOS/iPadOS device (using a secondary device is recommended)
-
--A basic understanding of the command line and running Python scripts
-
-## Step 1: Setting up mitmproxy
-Extracting tokens works by capturing HTTPS traffic received by the Authy app after logging in. This traffic contains your tokens in encrypted form, which is then decrypted in a later step so that you can access your authenticator seeds. In order to receive this traffic, we use mitmproxy, which is an easy-to-use tool that allows you to intercept traffic from apps and websites on your device.
-
-To begin, install [mitmproxy](https://www.mitmproxy.org) on your computer, then run `mitmweb --allow-hosts "api.authy.com"` in your terminal to launch mitmweb (which is a user-friendly interface for mitmproxy) with HTTPS proxying on for "api.authy.com". Once proxying has started, connect your iOS device to the proxy by going to Settings -> Wi-Fi -> (your network) -> Configure Proxy, set it to "Manual", then enter your computer's private IP for "Server" and 8080 for "Port".
-
-> [!NOTE]
-> Your computer's private IP can be found in its Wi-Fi/network settings, and is typically in the format "192.168.x.x" or "10.x.x.x".
-
-Once your iOS device is connected to the proxy, you'll need to install the mitmproxy root CA, which is required for HTTPS proxying. The root CA keys mitmproxy uses is randomly generated for each installation and is not shared. To install the root CA on your iOS device, visit `mitm.it` in Safari with the proxy connected, then tap "Get mitmproxy-ca-cert.pem" under the iOS section. Tap "Allow" on the message from iOS asking to install a configuration profile, then go to Settings, tap the "Profile Downloaded" message, and confirm installing the profile. **This may seem like the end, but it's not.** After the certificate is installed, you must allow root trust for it in Settings -> General -> About -> Certificate Trust Settings in order for it to work on websites and apps. Failure to do this step will result in Authy failing with an SSL validation error.
-
-At this point, you have completed the process of setting up mitmproxy to capture HTTPS traffic from your iOS device. Keep the proxy connected for the next step, which is dumping tokens received from the Authy iOS app.
-
-## Step 2: Dumping tokens
-> [!NOTE]
-> In order for this to work, you must have your Authy tokens synced to the cloud and you must have a backup password set. It is recommended to dump tokens with a secondary device in case something goes wrong.
+- A computer with Python 3.11 or newer and [mitmproxy](https://www.mitmproxy.org)
+- An iPhone or iPad, preferably not your main device
+- Authy cloud backups turned on, and your backup password
+- Full-disk encryption on the computer, such as BitLocker, FileVault or LUKS
 
 > [!WARNING]
-> If you're only using Authy on a single device, don't forget to [enable Authy multi-device](https://help.twilio.com/articles/19753646900379-Enable-or-Disable-Authy-Multi-Device) before logging out. If you don't, you won't be able to login back into your account and you will have to wait 24 hours for Twilio to recover it.
+> If you use Authy on one device only, [enable multi-device](https://help.twilio.com/articles/19753646900379-Enable-or-Disable-Authy-Multi-Device) before you remove the app. Without it you cannot sign in again until Twilio recovers your account, which takes at least 24 hours.
 
-The first step in dumping tokens is to sign out of the Authy app on your device. Unfortuntely, Twilio did not implement a "sign out" feature in the app, so you must delete and reinstall the Authy app from the App Store if you are already signed in. With the proxy connected, sign back in to the app normally (enter your phone number and then authenticate via SMS/phone call/existing device), and then stop once the app asks you for your backup password.
+## Step 1: Set up mitmproxy
+
+1. On the computer, run `mitmweb --allow-hosts "api.authy.com"`. Only traffic to Authy will be decrypted.
+2. On the iOS device, open Settings > Wi-Fi > (your network) > Configure Proxy and select Manual. Enter the private IP address of the computer (often `192.168.x.x` or `10.x.x.x`) and port `8080`.
+3. In Safari, open `http://mitm.it`. Type `http://`, because the page does not load over HTTPS. Download the iOS certificate.
+4. In Settings, tap "Profile Downloaded" and install the profile.
+5. In Settings > General > About > Certificate Trust Settings, turn on full trust for the mitmproxy certificate. Authy shows an SSL error if you skip this step.
+
+mitmproxy creates this certificate on your computer and does not share it. Anyone who has its private key can read the traffic of a device that trusts it, so remove it in step 5.
+
+## Step 2: Capture the account list
+
+1. Delete Authy from the iOS device and install it again. The app has no sign-out button.
+2. Sign in with the proxy on, and stop when Authy asks for the backup password.
+3. In mitmweb, search the flow list for `authenticator_tokens`. Open the request whose response starts like this:
+
+   `{"message": "success", "authenticator_tokens": [{"account_type": "authenticator", "digits": 6, "encrypted_seed": ...`
+
+4. In the Flow tab, select Download and save the file as `authenticator_tokens.json`.
+5. Turn the proxy off on the device, then stop mitmweb with Ctrl+C.
 
 > [!NOTE]
-> If you get an "attestation token" error, try opening the Authy app with the proxy disconnected, enter your phone number, and then connect to the proxy before you tap on SMS/phone call/existing device verification.
+> If Authy reports an attestation or integrity error, turn the proxy off, enter your phone number, and turn the proxy on again before you choose SMS, call or existing device. Users have [reported](https://github.com/AlexTech01/Authy-iOS-MiTM/issues/8) that this works. Twilio can block this method at any time.
 
-At this point, mitmproxy should have logged your authenticator tokens in encrypted form. To find your tokens, simply search for "authenticator_tokens" in the "Flow List" tab of the mitmweb UI, then look at the "Response" of each request shown until you see something that looks like this:
+## Step 3: Create the backup
 
-`{ "authenticator_tokens": [ { "account_type": "example", "digits": 6, "encrypted_seed": "something", "issuer": "Example.com", "key_derivation_iterations": 100000, "logo": "example", "name": "Example.com", "original_name": "Example.com", "password_timestamp": 12345678, "salt": "something", "unique_id": "123456", "unique_iv": null }, ...`
+Download this repository:
 
-Obviously, yours will show real information about every token you have in your Authy account. Once you find this request, switch to the "Flow" tab in mitmweb, then hit "Download" to download this data into a file called "authenticator_tokens". Rename this file to "authenticator_tokens.json" and disconnect your device from the proxy (select "Off" in Settings -> Wi-Fi -> (your network) -> Configure Proxy) before exiting out of the proxy on your computer (hit Ctrl+C on the terminal window running mitmweb) and continuing to the next step.
+```sh
+git clone https://github.com/enesdaggg/Authy-iOS-Export.git
+cd Authy-iOS-Export
+```
 
-## Step 3: Decrypting tokens
-You now have an authenticator_tokens.json file with your tokens in it, but it's encrypted and can't be used. Luckily, this file can be decrypted with your backup password and a Python script. Download the "decrypt.py" file in this repo, make sure your authenticator_tokens.json file is in the same folder as decrypt.py, and then run the Python script with `python3 decrypt.py`.
+Install the tool. On Windows, use PowerShell:
 
-> [!NOTE]
-> If you get an error that python3 couldn't be found, install Python on your computer from [python.org](https://www.python.org). If you get an error that the "cryptography" package couldn't be found, install it with `pip3 install cryptography`.
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python -m pip install .
+.\.venv\Scripts\Activate.ps1
+```
 
-The script will prompt you for your backup password, which does not show in the terminal for privacy reasons. After entering your password and hitting Enter, you should have a decrypted_tokens.json file, which contains the decrypted authenticator seeds from your Authy account. Please note that this JSON file is not in a standard format that you can import to other authenticator apps, however some people have made scripts to convert the decrypted_tokens.json file into a format recognizable by other authenticator apps. I'll leave a link to some of these below.
+On macOS and Linux:
 
-> [!NOTE]
-> If you see "Decryption failed: Invalid padding length" as the decrypted_seed in your JSON file, you entered an incorrect backup password. Run the script again with the correct backup password.
+```sh
+python3 -m venv .venv
+./.venv/bin/python -m pip install .
+source .venv/bin/activate
+```
 
-## Compatibility note
-This method will never work on unrooted Android devices due to the fact that the Authy app only trusts root certificates from the system store and rooting being needed to add certificates to the system store. If you have a rooted Android device and would like to use this guide, add the mitmproxy certificate to the system store instead, and you should be able to follow this guide normally. The reason this works on iOS is that iOS treats system root CAs and user-installed root CAs the same by default, and unless an app uses SSL pinning or some other method to deny user-installed root CAs, it can be HTTPS intercepted via a MiTM attack without a jailbreak needed. If Twilio wants to patch this by implementing SSL pinning, they absolutely can.
+Test your backup password first. This command writes no file:
 
-## Other info
-You can find some more information on the comments of this GitHub Gist: [https://gist.github.com/gboudreau/94bb0c11a6209c82418d01a59d958c93](https://gist.github.com/gboudreau/94bb0c11a6209c82418d01a59d958c93).
+```sh
+authy-export check authenticator_tokens.json
+```
 
-If something goes wrong while following this guide, please file a GitHub issue and I will look into it.
+Then create the backup for your new app:
+
+```sh
+authy-export 2fas authenticator_tokens.json -o accounts.2fas
+authy-export aegis authenticator_tokens.json -o accounts.json
+```
+
+The tool shows a generated export password once. Save it in your password manager and keep a second copy on paper, because nobody can recover it. To set your own password, add `--choose-password`.
+
+To try the import before using real accounts, create a backup with invented ones: `authy-export sample -o sample.2fas`.
+
+## Step 4: Import and compare
+
+1. Send the backup file to your phone.
+2. In 2FAS, open the 2FAS Backup settings and import the file. In Aegis, use Settings > Import & Export. Enter the export password.
+3. On the computer, run `authy-export codes accounts.2fas`. It lists the current code of every account. Compare the list with the new app and with Authy.
+
+The clocks of both devices must be correct. Keep Authy until every account matches.
+
+| App | Status |
+| --- | --- |
+| 2FAS Auth on iOS | Import and codes checked on an iPhone with sample accounts, December 2026 |
+| 2FAS Auth on Android | Same file format, import not tested |
+| Aegis | Opens with the [decryption script](https://github.com/beemdevelopment/Aegis/blob/master/docs/decrypt.py) of the Aegis project, import in the app not tested |
+
+## Step 5: Clean up
+
+1. On the iOS device, set Configure Proxy to Off.
+2. Remove the mitmproxy profile in Settings > General > VPN & Device Management.
+3. Delete `authenticator_tokens.json`. Your backup password is its only protection.
+4. Delete the `.mitmproxy` folder in your home directory if you do not use mitmproxy for anything else.
+5. Renew the two-factor setup of your most important accounts, such as email, banking and your password manager. This makes any leftover copy of the old seeds useless.
+
+[SECURITY.md](SECURITY.md) explains what the tool protects against and what it cannot prevent.
+
+## Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| "No account could be decrypted" | Check the backup password. It is not your Authy PIN or your Twilio password. Spaces and letter case count. If the password is right, the capture may be damaged or incomplete. |
+| "the seed is not Base32 (the IV may be wrong)" | The password is probably right, but the `unique_iv` value does not belong to this account. Capture the list again. |
+| "Passwords can only be typed in an interactive terminal" | Use PowerShell or Windows Terminal instead of Git Bash. |
+| "Same seed" | Two entries are copies of one account. 2FAS keeps only one of them. |
+| Codes differ | Set the clock of both devices automatically and compare again. |
+
+Accounts that Authy created itself, usually with 7-digit codes, are not in the `authenticator_tokens` list. Set up two-factor authentication again on those websites.
+
+This method does not work on unrooted Android devices, because Authy for Android trusts only system certificates.
+
+## Development
+
+```sh
+python -m pip install -e ".[dev]"
+pytest
+ruff check . && ruff format --check . && mypy
+```
+
+The tests use invented accounts only. Never add a real capture or backup to the repository or to an issue.
+
+To support another app, add a module with a `BackupFormat` to `src/authy_export/exporters` and register it in `FORMATS`. The shared tests and the command line pick it up from there.
+
+## License
+
+[MIT](LICENSE). Authy is a trademark of Twilio. This project is not affiliated with Twilio, 2FAS or Aegis.
