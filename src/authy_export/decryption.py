@@ -1,13 +1,15 @@
 """Decrypt Authy seeds in memory with the backup password."""
 
 import re
-from collections.abc import Iterable
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from cryptography.hazmat.primitives import hashes, padding
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
+from authy_export.capture import Capture
 from authy_export.errors import DecryptionError, WrongPasswordError
 from authy_export.labels import format_label
 from authy_export.models import Account, EncryptedToken, Failure
@@ -24,6 +26,20 @@ class DecryptionResult:
 
     accounts: list[Account]
     failures: list[Failure]
+
+
+def decrypt_capture(capture: Capture, password: str) -> DecryptionResult:
+    """Decrypt a capture and add its damaged entries to the failures."""
+    result = decrypt_tokens(capture.tokens, password)
+    return DecryptionResult(result.accounts, capture.failures + result.failures)
+
+
+def find_shared_seeds(accounts: Sequence[Account]) -> list[list[str]]:
+    """Return the labels of accounts that are copies of each other, in groups."""
+    names = defaultdict(list)
+    for account in accounts:
+        names[account.secret].append(format_label(account.title, account.detail))
+    return [group for group in names.values() if len(group) > 1]
 
 
 def decrypt_tokens(tokens: Iterable[EncryptedToken], password: str) -> DecryptionResult:

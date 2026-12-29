@@ -4,16 +4,15 @@ import argparse
 import io
 import sys
 import time
-from collections import defaultdict
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 from authy_export import __version__
-from authy_export.capture import is_capture, parse_capture
-from authy_export.decryption import DecryptionResult, decrypt_tokens
+from authy_export.capture import parse_capture
+from authy_export.decryption import DecryptionResult, decrypt_capture, find_shared_seeds
 from authy_export.errors import AuthyExportError, ExportError, InputError
-from authy_export.exporters import FORMATS
+from authy_export.exporters import FORMATS, find_format
 from authy_export.labels import format_label
 from authy_export.models import Account
 from authy_export.passwords import check_export_password, generate_password, prompt_password
@@ -150,25 +149,21 @@ def _run_sample(options: argparse.Namespace) -> int:
 
 def _load_accounts(document: dict[str, Any]) -> DecryptionResult:
     """Decrypt a capture or a backup, whichever the document is."""
-    if is_capture(document):
+    backup_format = find_format(document)
+    if backup_format is None:
         return _decrypt_capture(document)
-    for backup_format in FORMATS.values():
-        if backup_format.matches(document):
-            accounts = backup_format.read(document, prompt_password("Export password: "))
-            return DecryptionResult(accounts, [])
-    raise InputError("The file is neither an Authy capture nor an encrypted backup.")
+    return DecryptionResult(backup_format.read(document, prompt_password("Export password: ")), [])
 
 
 def _decrypt_capture(document: dict[str, Any]) -> DecryptionResult:
     capture = parse_capture(document)
     total = len(capture.tokens) + len(capture.failures)
     print(f"Found {total} accounts.")
-    result = decrypt_tokens(capture.tokens, prompt_password("Authy backup password: "))
-    result = DecryptionResult(result.accounts, capture.failures + result.failures)
+    result = decrypt_capture(capture, prompt_password("Authy backup password: "))
     print(f"Decrypted {len(result.accounts)} of {total} accounts.")
     for failure in result.failures:
         print(f"  Failed: {failure.label}: {failure.reason}", file=sys.stderr)
-    for names in _find_shared_seeds(result.accounts):
+    for names in find_shared_seeds(result.accounts):
         print(f"  Same seed: {', '.join(names)}. Your new app may keep only one of them.")
     return result
 
@@ -190,13 +185,6 @@ def _choose_password() -> str:
     if prompt_password("Repeat the export password: ") != password:
         raise ExportError("The two passwords are different.")
     return password
-
-
-def _find_shared_seeds(accounts: Sequence[Account]) -> list[list[str]]:
-    names = defaultdict(list)
-    for account in accounts:
-        names[account.secret].append(format_label(account.title, account.detail))
-    return [group for group in names.values() if len(group) > 1]
 
 
 def _is_terminal() -> bool:
