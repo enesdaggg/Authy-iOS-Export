@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Captures, decrypted accounts and backups must never be committed.
+*.json
+*.2fas
+*.flow
+*.mitm
+authenticator_tokens*
+decrypted_tokens*
