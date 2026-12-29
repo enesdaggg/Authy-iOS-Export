@@ -10,7 +10,7 @@ An authenticator seed is as good as a permanent copy of your second factor, so t
 
 - Seeds are decrypted in memory. No temporary file is written, and the finished backup is encrypted before it reaches the disk.
 - Seeds and the Authy backup password are never printed. Messages can contain account names, so check them before you share them.
-- The generated export password is shown once, in a terminal only. It has about 123 bits of entropy.
+- The generated export password is shown once, in the terminal or in the window. It has about 123 bits of entropy.
 - A backup is decrypted and compared in memory before it is saved. Existing files are never replaced.
 - The tool opens no network connection. A test records file and socket activity during an export and fails if anything other than the backup is written.
 
@@ -21,6 +21,8 @@ An authenticator seed is as good as a permanent copy of your second factor, so t
 - The capture is protected by your Authy backup password alone. Someone who copies the file can try passwords offline, so delete it when you are done. Deleting a file on an SSD does not guarantee that its data is gone.
 - 2FAS derives its key with only 10,000 rounds of PBKDF2. This is why the tool insists on an export password of at least 16 characters. A generated one is much stronger than most chosen ones.
 - `authy-export codes` shows valid login codes, but only in a terminal. Each one expires after about 30 seconds, but do not run the command while sharing your screen.
+- If you copy the export password in the window, the clipboard is cleared after 60 seconds while the window is open. Clipboard history or synchronization in Windows can keep a copy. Turn them off first, or type the password.
+- The tool warns about files in OneDrive on Windows and in the standard cloud folders of macOS. It does not recognize other synchronization or backup programs.
 - An iOS device that trusts the mitmproxy certificate stays exposed until you remove the certificate.
 
 If you think a seed has leaked, renew the two-factor setup on the website concerned. Deleting copies is not enough.
