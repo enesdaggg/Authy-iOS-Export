@@ -17,19 +17,21 @@ Yalnızca kendi Authy hesabınla kullan.
 ```mermaid
 flowchart LR
     A["iOS'ta Authy"] -->|şifreli liste| B[mitmproxy]
-    B -->|yakalanan dosya| C[authy-export]
+    B -->|authenticator_tokens.json| C[authy-export]
     C -->|şifreli yedek| D[2FAS Auth veya Aegis]
 ```
 
 ## Komutlar
 
+`authenticator_tokens.json`, 2. adımda mitmproxy'den kaydettiğin şifreli hesap listesidir. Komutlar bu dosyayı yalnızca okur, değiştirmez.
+
 | Komut | Ne yapar? |
 | --- | --- |
-| `authy-export check YAKALANAN` | Yedek parolasını dener ve çözülemeyen hesapları listeler |
-| `authy-export 2fas YAKALANAN -o DOSYA.2fas` | 2FAS Auth için şifreli yedek oluşturur |
-| `authy-export aegis YAKALANAN -o DOSYA.json` | Aegis için şifreli yedek oluşturur |
-| `authy-export codes DOSYA` | Yakalanan dosyadaki veya yedekteki hesapların güncel kodlarını gösterir; uygulamalarınla karşılaştırabilirsin |
-| `authy-export sample -o DOSYA.2fas` | İçe aktarmayı denemek için uydurma hesaplarla yedek oluşturur |
+| `authy-export check authenticator_tokens.json` | Yedek parolasını dener ve çözülemeyen hesapları listeler |
+| `authy-export 2fas authenticator_tokens.json -o hesaplar.2fas` | 2FAS Auth için şifreli yedek oluşturur |
+| `authy-export aegis authenticator_tokens.json -o hesaplar.json` | Aegis için şifreli yedek oluşturur |
+| `authy-export codes hesaplar.2fas` | Yedekteki hesapların güncel kodlarını gösterir; uygulamalarınla karşılaştırabilirsin. `authenticator_tokens.json` ile de çalışır |
+| `authy-export sample -o sample.2fas` | İçe aktarmayı denemek için uydurma hesaplarla yedek oluşturur |
 
 `codes` numaralı bir liste yazar. Bu örnek, uydurma hesaplardan geliyor:
 
@@ -127,7 +129,7 @@ Gerçek hesaplardan önce içe aktarmayı denemek istersen uydurma hesaplarla bi
 
 | Uygulama | Durum |
 | --- | --- |
-| iOS için 2FAS Auth | İçe aktarma ve kodlar, Aralık 2026'da bir iPhone'da örnek hesaplarla denendi |
+| iOS için 2FAS Auth | İçe aktarma ve kodlar, Aralık 2026'da bir iPhone'da örnek hesaplarla denendi; gerçek bir hesap listesi de içe aktarıldı |
 | Android için 2FAS Auth | Dosya formatı aynı, içe aktarma denenmedi |
 | Aegis | Aegis projesinin [çözme betiğiyle](https://github.com/beemdevelopment/Aegis/blob/master/docs/decrypt.py) açılıyor, uygulamada içe aktarma denenmedi |
 
@@ -145,8 +147,9 @@ Aracın neye karşı koruduğu ve neyi önleyemediği [SECURITY.md](SECURITY.md)
 
 | Sorun | Çözüm |
 | --- | --- |
-| "No account could be decrypted" | Yedek parolasını kontrol et. Bu, Authy PIN'in veya Twilio parolan değildir. Boşluklar ve büyük/küçük harfler önemlidir. Parola doğruysa yakalanan dosya bozuk veya eksik olabilir. |
+| "No account could be decrypted" | Yedek parolasını kontrol et. Bu, Authy PIN'in veya Twilio parolan değildir. Boşluklar ve büyük/küçük harfler önemlidir. Parola doğruysa `authenticator_tokens.json` bozuk veya eksik olabilir. |
 | "the seed is not Base32 (the IV may be wrong)" | Parola büyük olasılıkla doğru, ama `unique_iv` değeri bu hesaba ait değil. Listeyi yeniden yakala. |
+| "missing" veya "invalid" value | Authy bu hesabın değerini göndermemiş ya da araç değeri okuyamıyor. Diğer hesaplar etkilenmez. Listeyi yeniden yakala. Mesaj değişmezse bu hesabı yeni uygulamana elle ekle, diğerlerini `--skip-failed` ile aktar. |
 | "Passwords can only be typed in an interactive terminal" | Git Bash yerine PowerShell veya Windows Terminal kullan. |
 | "Same seed" | İki kayıt aynı hesabın kopyası. 2FAS yalnızca birini tutar. |
 | Kodlar farklı | İki cihazda da saati otomatik ayarla ve tekrar karşılaştır. |
