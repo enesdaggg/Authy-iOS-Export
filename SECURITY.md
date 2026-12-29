@@ -32,5 +32,6 @@ If you think a seed has leaked, renew the two-factor setup on the website concer
 | Authy capture | PBKDF2-HMAC-SHA1, usually 100,000 rounds | AES-256-CBC |
 | 2FAS backup | PBKDF2-HMAC-SHA256, 10,000 rounds | AES-256-GCM |
 | Aegis vault | scrypt (N=32768, r=8, p=1) | AES-256-GCM |
+| KeePassXC import file | PBKDF2-HMAC-SHA256, 600,000 rounds, then HKDF | AES-256-CBC with HMAC-SHA256 |
 
 Each scheme is fixed by the app concerned. The primitives come from the [cryptography](https://cryptography.io) package, the only runtime dependency.

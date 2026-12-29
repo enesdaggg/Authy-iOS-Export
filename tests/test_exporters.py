@@ -1,6 +1,7 @@
 """Checks that apply to every backup format."""
 
 import json
+import re
 
 import pytest
 
@@ -29,7 +30,7 @@ def test_round_trip(backup_format):
 
 
 @every_format
-@pytest.mark.parametrize("changes", [{"period": -1}, {"digits": "6"}, {"digits": 99}])
+@pytest.mark.parametrize("changes", [{"period": -1}, {"digits": "six"}, {"digits": 99}])
 def test_invalid_code_settings_raise_a_known_error(backup_format, changes):
     account = Account("A", "", SEED)
     for key, value in changes.items():
@@ -65,7 +66,7 @@ def _long_strings(value):
         return set().union(*map(_long_strings, value.values()))
     if isinstance(value, list):
         return set().union(*map(_long_strings, value))
-    return {part for part in str(value).split(":") if len(part) > 13}
+    return {part for part in re.split(r"[:|]", str(value)) if len(part) > 13}
 
 
 @every_format

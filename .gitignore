@@ -13,6 +13,7 @@ dist/
 # Captures, decrypted accounts and backups must never be committed.
 *.json
 *.2fas
+*.kdbx
 *.flow
 *.mitm
 authenticator_tokens*
