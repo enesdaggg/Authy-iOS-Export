@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-29)
 
 - Rename the project to Authy-iOS-Export.
 - Add the `authy-export` command, which decrypts a capture in memory.
