@@ -1,0 +1,160 @@
+# Authy-iOS-Export
+
+[![CI](https://github.com/enesdaggg/Authy-iOS-Export/actions/workflows/ci.yml/badge.svg)](https://github.com/enesdaggg/Authy-iOS-Export/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
+[![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-green)](LICENSE)
+
+<a href="README.md"><img src="docs/images/flag-gb.svg" alt="" height="14"> English</a>
+
+Kendi Authy hesaplarını başka bir doğrulama uygulamasına taşı. Authy'nin dışa aktarma özelliği yok. Bu rehber, iPhone veya iPad'de oturum açarken Authy'nin indirdiği şifreli hesap listesini yakalamayı anlatır. `authy-export` aracı da bu listeyi yedek parolanla çözer ve [2FAS Auth](https://2fas.com) ya da [Aegis](https://getaegis.app) için şifreli bir yedek oluşturur.
+
+- Çözülen anahtarlar bellekte kalır. Aracın yazdığı tek dosya parolayla korunan yedektir.
+- Araç çevrimdışı çalışır ve var olan bir dosyanın üzerine yazmaz.
+- Çözülemeyen hesaplar adıyla listelenir, böylece hiçbiri fark edilmeden kaybolmaz.
+
+Yalnızca kendi Authy hesabınla kullan.
+
+```mermaid
+flowchart LR
+    A["iOS'ta Authy"] -->|şifreli liste| B[mitmproxy]
+    B -->|yakalanan dosya| C[authy-export]
+    C -->|şifreli yedek| D[2FAS Auth veya Aegis]
+```
+
+## Komutlar
+
+| Komut | Ne yapar? |
+| --- | --- |
+| `authy-export check YAKALANAN` | Yedek parolasını dener ve çözülemeyen hesapları listeler |
+| `authy-export 2fas YAKALANAN -o DOSYA.2fas` | 2FAS Auth için şifreli yedek oluşturur |
+| `authy-export aegis YAKALANAN -o DOSYA.json` | Aegis için şifreli yedek oluşturur |
+| `authy-export codes DOSYA` | Yakalanan dosyadaki veya yedekteki hesapların güncel kodlarını gösterir; uygulamalarınla karşılaştırabilirsin |
+| `authy-export sample -o DOSYA.2fas` | İçe aktarmayı denemek için uydurma hesaplarla yedek oluşturur |
+
+`codes` numaralı bir liste yazar. Bu örnek, uydurma hesaplardan geliyor:
+
+```text
+Valid for 21 more seconds:
+   1   742 224   Sample only
+   2   739 079   Sample with issuer / test@example.com
+   3   137 210   Café with accents
+   4  6082 1293  Sample 8 digits
+```
+
+## Gerekenler
+
+- Python 3.11 veya üstü ve [mitmproxy](https://www.mitmproxy.org) kurulu bir bilgisayar
+- Tercihen ana cihazın olmayan bir iPhone veya iPad
+- Authy'de açık bulut yedeği ve yedek parolan
+- Bilgisayarda BitLocker, FileVault veya LUKS gibi tam disk şifrelemesi
+
+> [!WARNING]
+> Authy'yi tek cihazda kullanıyorsan uygulamayı silmeden önce [çoklu cihaz özelliğini aç](https://help.twilio.com/articles/19753646900379-Enable-or-Disable-Authy-Multi-Device). Açmazsan Twilio hesabını kurtarana kadar tekrar giremezsin; bu da en az 24 saat sürer.
+
+## 1. adım: mitmproxy'yi hazırla
+
+1. Bilgisayarda `mitmweb --allow-hosts "api.authy.com"` komutunu çalıştır. Böylece yalnızca Authy trafiği çözülür.
+2. iOS cihazında Ayarlar > Wi-Fi > (ağın) > Proxy'yi Ayarla bölümünde Elle seçeneğini işaretle. Bilgisayarının yerel IP adresini (genellikle `192.168.x.x` veya `10.x.x.x`) ve `8080` portunu gir.
+3. Safari'de `http://mitm.it` adresini aç. Sayfa HTTPS ile açılmadığı için `http://` kısmını da yaz. iOS sertifikasını indir.
+4. Ayarlar'da "Profil İndirildi" satırına dokunup profili yükle.
+5. Ayarlar > Genel > Hakkında > Sertifika Güven Ayarları bölümünde mitmproxy sertifikasına tam güveni aç. Bu adımı atlarsan Authy SSL hatası verir.
+
+mitmproxy bu sertifikayı senin bilgisayarında üretir ve kimseyle paylaşmaz. Özel anahtarını ele geçiren biri, sertifikaya güvenen cihazın trafiğini okuyabilir. Bu yüzden 5. adımda kaldır.
+
+## 2. adım: Hesap listesini yakala
+
+1. Authy'yi iOS cihazından silip yeniden kur. Uygulamada çıkış düğmesi yok.
+2. Proxy açıkken oturum aç ve Authy yedek parolasını sorduğunda dur.
+3. mitmweb'in akış listesinde `authenticator_tokens` ara. Yanıtı şöyle başlayan isteği aç:
+
+   `{"message": "success", "authenticator_tokens": [{"account_type": "authenticator", "digits": 6, "encrypted_seed": ...`
+
+4. Flow sekmesinde Download'u seç ve dosyayı `authenticator_tokens.json` adıyla kaydet.
+5. Cihazda proxy'yi kapat, sonra mitmweb'i Ctrl+C ile durdur.
+
+> [!NOTE]
+> Authy "attestation" veya bütünlük (integrity) hatası verirse proxy'yi kapat, telefon numaranı gir ve SMS, arama ya da mevcut cihaz seçeneğine dokunmadan önce proxy'yi tekrar aç. Kullanıcılar bunun işe yaradığını [bildirdi](https://github.com/AlexTech01/Authy-iOS-MiTM/issues/8). Twilio bu yöntemi her an engelleyebilir.
+
+## 3. adım: Yedeği oluştur
+
+Bu depoyu indir:
+
+```sh
+git clone https://github.com/enesdaggg/Authy-iOS-Export.git
+cd Authy-iOS-Export
+```
+
+Aracı kur. Windows'ta PowerShell kullan:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python -m pip install .
+.\.venv\Scripts\Activate.ps1
+```
+
+macOS ve Linux'ta:
+
+```sh
+python3 -m venv .venv
+./.venv/bin/python -m pip install .
+source .venv/bin/activate
+```
+
+Önce yedek parolanı dene. Bu komut dosya yazmaz:
+
+```sh
+authy-export check authenticator_tokens.json
+```
+
+Sonra yeni uygulaman için yedeği oluştur:
+
+```sh
+authy-export 2fas authenticator_tokens.json -o hesaplar.2fas
+authy-export aegis authenticator_tokens.json -o hesaplar.json
+```
+
+Araç, ürettiği yedek dosyası parolasını bir kez gösterir. Parola yöneticine kaydet ve bir kopyasını kâğıtta sakla, çünkü bu parolayı kimse kurtaramaz. Kendi parolanı belirlemek için `--choose-password` ekle.
+
+Gerçek hesaplardan önce içe aktarmayı denemek istersen uydurma hesaplarla bir yedek oluştur: `authy-export sample -o sample.2fas`.
+
+## 4. adım: İçe aktar ve karşılaştır
+
+1. Yedek dosyasını telefonuna gönder.
+2. 2FAS'ta 2FAS yedekleme ayarlarını açıp dosyayı içe aktar. Aegis'te ayarlardaki içe/dışa aktarma bölümünü kullan. Yedek dosyasının parolasını gir.
+3. Bilgisayarda `authy-export codes hesaplar.2fas` komutunu çalıştır. Her hesabın güncel kodunu listeler. Listeyi yeni uygulamayla ve Authy ile karşılaştır.
+
+İki cihazın da saati doğru olmalı. Bütün hesaplar eşleşene kadar Authy'yi silme.
+
+| Uygulama | Durum |
+| --- | --- |
+| iOS için 2FAS Auth | İçe aktarma ve kodlar, Aralık 2026'da bir iPhone'da örnek hesaplarla denendi |
+| Android için 2FAS Auth | Dosya formatı aynı, içe aktarma denenmedi |
+| Aegis | Aegis projesinin [çözme betiğiyle](https://github.com/beemdevelopment/Aegis/blob/master/docs/decrypt.py) açılıyor, uygulamada içe aktarma denenmedi |
+
+## 5. adım: Temizlik
+
+1. iOS cihazında Proxy'yi Ayarla seçeneğini Kapalı yap.
+2. Ayarlar > Genel > VPN ve Aygıt Yönetimi bölümünden mitmproxy profilini kaldır.
+3. `authenticator_tokens.json` dosyasını sil. Bu dosyayı koruyan tek şey yedek parolandır.
+4. mitmproxy'yi başka bir iş için kullanmıyorsan ev dizinindeki `.mitmproxy` klasörünü sil.
+5. E-posta, banka ve parola yöneticisi gibi en önemli hesaplarında iki adımlı doğrulamayı yeniden kur. Böylece eski anahtarların bir yerde kalmış kopyaları işe yaramaz.
+
+Aracın neye karşı koruduğu ve neyi önleyemediği [SECURITY.md](SECURITY.md) dosyasında (İngilizce) yazıyor.
+
+## Sorun giderme
+
+| Sorun | Çözüm |
+| --- | --- |
+| "No account could be decrypted" | Yedek parolasını kontrol et. Bu, Authy PIN'in veya Twilio parolan değildir. Boşluklar ve büyük/küçük harfler önemlidir. Parola doğruysa yakalanan dosya bozuk veya eksik olabilir. |
+| "the seed is not Base32 (the IV may be wrong)" | Parola büyük olasılıkla doğru, ama `unique_iv` değeri bu hesaba ait değil. Listeyi yeniden yakala. |
+| "Passwords can only be typed in an interactive terminal" | Git Bash yerine PowerShell veya Windows Terminal kullan. |
+| "Same seed" | İki kayıt aynı hesabın kopyası. 2FAS yalnızca birini tutar. |
+| Kodlar farklı | İki cihazda da saati otomatik ayarla ve tekrar karşılaştır. |
+
+Authy'nin kendi oluşturduğu, genellikle 7 haneli kod üreten hesaplar `authenticator_tokens` listesinde yer almaz. Bu sitelerde iki adımlı doğrulamayı yeniden kurman gerekir.
+
+Yöntem root'suz Android cihazlarda çalışmaz, çünkü Android'deki Authy yalnızca sistem sertifikalarına güvenir.
+
+## Lisans
+
+[MIT](LICENSE). Authy, Twilio'nun ticari markasıdır. Bu projenin Twilio, 2FAS veya Aegis ile bir bağlantısı yoktur. Geliştirme notları [İngilizce README](README.md#development) dosyasındadır.
