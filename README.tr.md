@@ -191,4 +191,6 @@ Yöntem root'suz Android cihazlarda çalışmaz, çünkü Android'deki Authy yal
 
 ## Lisans
 
-[MIT](LICENSE). Authy, Twilio'nun ticari markasıdır. Bu projenin Twilio, 2FAS, Aegis, KeePassXC veya Bitwarden ile bir bağlantısı yoktur. Geliştirme notları [İngilizce README](README.md#development) dosyasındadır.
+[MIT](LICENSE). Bu proje, yakalama yöntemini anlatan Alex K'nin [Authy-iOS-MiTM](https://github.com/AlexTech01/Authy-iOS-MiTM) deposunun fork'u olarak başladı.
+
+Authy, Twilio'nun ticari markasıdır. Bu projenin Twilio, 2FAS, Aegis, KeePassXC veya Bitwarden ile bir bağlantısı yoktur. Geliştirme notları [İngilizce README](README.md#development) dosyasındadır.
