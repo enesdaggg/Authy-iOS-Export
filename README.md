@@ -203,4 +203,6 @@ To support another app, add a module with a `BackupFormat` to `src/authy_export/
 
 ## License
 
-[MIT](LICENSE). Authy is a trademark of Twilio. This project is not affiliated with Twilio, 2FAS, Aegis, KeePassXC or Bitwarden.
+[MIT](LICENSE). This project began as a fork of [Authy-iOS-MiTM](https://github.com/AlexTech01/Authy-iOS-MiTM) by Alex K, who described the capture method.
+
+Authy is a trademark of Twilio. This project is not affiliated with Twilio, 2FAS, Aegis, KeePassXC or Bitwarden.
