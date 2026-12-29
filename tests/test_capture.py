@@ -1,8 +1,11 @@
 import pytest
-from authy_fake import make_capture, make_token
+from authy_fake import PASSWORD, make_capture, make_token
 
 from authy_export.capture import DEFAULT_ITERATIONS, parse_capture
+from authy_export.decryption import decrypt_tokens
 from authy_export.errors import InputError
+
+LONG_SEED = "GEZDGNBVGY3TQOJQ" * 3 + "GEZA"
 
 
 def test_reads_all_fields():
@@ -84,3 +87,24 @@ def test_ciphertext_is_hidden_from_repr():
     (token,) = parse_capture(make_capture(make_token())).tokens
     for value in (token.ciphertext, token.salt, token.iv):
         assert repr(value) not in repr(token)
+
+
+@pytest.mark.parametrize("line_break", ["\n", "\r\n"])
+def test_long_seed_with_line_breaks(line_break):
+    # Authy splits the Base64 text of long seeds into lines.
+    token = make_token(seed=LONG_SEED)
+    text = token["encrypted_seed"]
+    token["encrypted_seed"] = text[:76] + line_break + text[76:] + line_break
+    capture = parse_capture(make_capture(token))
+    assert not capture.failures
+    result = decrypt_tokens(capture.tokens, PASSWORD)
+    assert [account.secret for account in result.accounts] == [LONG_SEED]
+
+
+@pytest.mark.parametrize(
+    ("value", "problem"), [(None, "missing"), ("", "missing"), ("QUJD", "invalid")]
+)
+def test_tells_missing_and_invalid_values_apart(value, problem):
+    damaged = make_token(encrypted_seed=value)
+    (failure,) = parse_capture(make_capture(damaged, make_token())).failures
+    assert failure.reason == f'{problem} "encrypted_seed" value'
