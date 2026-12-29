@@ -14,6 +14,13 @@ Kendi Authy hesaplarını başka bir doğrulama uygulamasına taşı. Authy'nin 
 
 Yalnızca kendi Authy hesabınla kullan.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/window-accounts-dark.png">
+  <img src="docs/images/window-accounts-light.png" alt="Pencerede yedi uydurma hesap ve güncel kodları görünüyor. Soldaki panelde 2FAS Auth, Aegis veya KeePassXC için yedek oluşturulabiliyor." width="820">
+</picture>
+
+Pencere, sisteminin açık veya koyu temasını izler. Görüntülerdeki hesaplar uydurmadır.
+
 ```mermaid
 flowchart LR
     A["iOS'ta Authy"] -->|şifreli liste| B[mitmproxy]
@@ -25,6 +32,8 @@ flowchart LR
 
 `authenticator_tokens.json`, 2. adımda mitmproxy'den kaydettiğin şifreli hesap listesidir. Komutlar bu dosyayı yalnızca okur, değiştirmez.
 
+Aracı üç yolla kullanabilirsin: pencere (`authy-export gui`), her adımı soran menü (komut yazmadan `authy-export`) ve aşağıdaki komutlar. Aracın dili İngilizcedir.
+
 | Komut | Ne yapar? |
 | --- | --- |
 | `authy-export check authenticator_tokens.json` | Yedek parolasını dener ve çözülemeyen hesapları listeler |
@@ -33,6 +42,7 @@ flowchart LR
 | `authy-export keepassxc authenticator_tokens.json -o keepassxc.json` | KeePassXC'nin içe aktarabildiği şifreli bir dosya oluşturur |
 | `authy-export codes hesaplar.2fas` | Yedekteki hesapların güncel kodlarını gösterir; uygulamalarınla karşılaştırabilirsin. `authenticator_tokens.json` ile de çalışır |
 | `authy-export sample -o sample.2fas` | İçe aktarmayı denemek için uydurma hesaplarla yedek oluşturur |
+| `authy-export gui` | Authy dosyasını çözmek, kodları karşılaştırmak ve yedek kaydetmek için bir pencere açar |
 
 `codes` numaralı bir liste yazar. Bu örnek, uydurma hesaplardan geliyor:
 
@@ -119,6 +129,13 @@ authy-export keepassxc authenticator_tokens.json -o keepassxc.json
 
 Araç, ürettiği yedek dosyası parolasını bir kez gösterir. Parola yöneticine kaydet ve bir kopyasını kâğıtta sakla, çünkü bu parolayı kimse kurtaramaz. Kendi parolanı belirlemek için `--choose-password` ekle.
 
+Pencerede dosyayı seç, yedek parolanı gir ve Save backup düğmesine bas. Üretilen parola burada da gösterilir:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/window-saved-dark.png">
+  <img src="docs/images/window-saved-light.png" alt="Kaydettikten sonra pencerede yedek dosyasının parolası, Copy düğmesi ve sonraki üç adım görünüyor." width="820">
+</picture>
+
 Gerçek hesaplardan önce içe aktarmayı denemek istersen uydurma hesaplarla bir yedek oluştur: `authy-export sample -o sample.2fas`.
 
 ## 4. adım: İçe aktar ve karşılaştır
@@ -163,6 +180,8 @@ Aracın neye karşı koruduğu ve neyi önleyemediği [SECURITY.md](SECURITY.md)
 | "the seed is not Base32 (the IV may be wrong)" | Parola büyük olasılıkla doğru, ama `unique_iv` değeri bu hesaba ait değil. Listeyi yeniden yakala. |
 | "missing" veya "invalid" value | Authy bu hesabın değerini göndermemiş ya da araç değeri okuyamıyor. Diğer hesaplar etkilenmez. Listeyi yeniden yakala. Mesaj değişmezse bu hesabı yeni uygulamana elle ekle, diğerlerini `--skip-failed` ile aktar. |
 | "Passwords can only be typed in an interactive terminal" | Git Bash yerine PowerShell veya Windows Terminal kullan. |
+| "The window cannot be opened" | Tekrar dene ya da yalnızca `authy-export` yazıp menüyü kullan. Windows'ta Python 3.13.0, sanal ortamdan pencere açamıyor. Daha yeni bir sürüm kur. |
+| "may upload" | Dosya OneDrive gibi bir bulut klasöründe. Yerel bir klasöre taşı, sonra çevrimiçi kopyayı sil ve çevrimiçi geri dönüşüm kutusunu boşalt. |
 | "Same seed" | İki kayıt aynı hesabın kopyası. 2FAS yalnızca birini tutar. |
 | Kodlar farklı | İki cihazda da saati otomatik ayarla ve tekrar karşılaştır. |
 
