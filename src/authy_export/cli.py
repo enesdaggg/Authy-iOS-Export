@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from authy_export import __version__
+from authy_export import __version__, menu
 from authy_export.capture import parse_capture
 from authy_export.decryption import DecryptionResult, decrypt_capture, find_shared_seeds
 from authy_export.errors import AuthyExportError, ExportError, InputError
@@ -25,6 +25,7 @@ AUTHY_FILE_HELP = "encrypted account list saved from mitmproxy (authenticator_to
 
 EXIT_OK = 0
 EXIT_FAILURE = 1
+EXIT_USAGE = 2
 EXIT_INTERRUPTED = 130
 
 
@@ -34,7 +35,10 @@ def main(arguments: Sequence[str] | None = None) -> int:
         if isinstance(stream, io.TextIOWrapper):
             # Account names can contain characters that an old console cannot show.
             stream.reconfigure(errors="replace")
-    options = _build_parser().parse_args(arguments)
+    return _run(_build_parser().parse_args(arguments))
+
+
+def _run(options: argparse.Namespace) -> int:
     try:
         status: int = options.run(options)
     except AuthyExportError as error:
@@ -53,7 +57,9 @@ def _build_parser() -> argparse.ArgumentParser:
         "Decrypted seeds stay in memory and are never written to disk.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    commands = parser.add_subparsers(title="commands", metavar="COMMAND", required=True)
+    commands = parser.add_subparsers(title="commands", metavar="COMMAND")
+    # Without a command, the tool asks what to do.
+    parser.set_defaults(run=lambda _options: _run_menu(parser), guided=False)
 
     check = commands.add_parser("check", help="test the backup password without writing a file")
     check.add_argument("capture", type=Path, metavar="AUTHY_FILE", help=AUTHY_FILE_HELP)
@@ -95,13 +101,27 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _run_menu(parser: argparse.ArgumentParser) -> int:
+    if not (_is_terminal() and sys.stdin.isatty()):
+        parser.print_help()
+        return EXIT_USAGE
+    print("Seeds stay in memory. Press Ctrl+C to stop.")
+    while (arguments := menu.ask_command()) is not None:
+        options = parser.parse_args(arguments)
+        options.guided = True
+        print()
+        _run(options)
+    return EXIT_OK
+
+
 def _run_gui(_options: argparse.Namespace) -> int:
     try:
         # Some Linux distributions install Python without Tk.
         from authy_export import gui
     except ImportError:
         raise AuthyExportError(
-            "This Python has no Tk. Install it (python3-tk on Debian and Ubuntu)."
+            "This Python has no Tk. Install it (python3-tk on Debian and Ubuntu), or run "
+            "authy-export without a command to use the menu."
         ) from None
     gui.run()
     return EXIT_OK
@@ -121,7 +141,7 @@ def _run_export(options: argparse.Namespace) -> int:
             "Do not redirect the output, or use --choose-password."
         )
     result = _decrypt_capture(_read_file(options.capture))
-    if result.failures and not options.skip_failed:
+    if result.failures and not (options.skip_failed or _confirm_skip(options)):
         raise ExportError("Nothing was exported. Use --skip-failed to leave these accounts out.")
 
     password = _choose_password() if options.choose_password else generate_password()
@@ -173,6 +193,10 @@ def _read_file(path: Path) -> dict[str, Any]:
 def _warn_about_sync(path: Path) -> None:
     if risk := describe_sync_risk(path):
         print(f"Warning: {risk}", file=sys.stderr)
+
+
+def _confirm_skip(options: argparse.Namespace) -> bool:
+    return options.guided and menu.confirm("Leave these accounts out and continue?")
 
 
 def _load_accounts(document: dict[str, Any]) -> DecryptionResult:

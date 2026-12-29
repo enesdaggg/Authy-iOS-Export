@@ -237,6 +237,42 @@ def test_codes_rejects_an_unknown_file(terminal, tmp_path, capsys):
     assert "neither" in capsys.readouterr().err
 
 
+@pytest.fixture
+def guided(monkeypatch, terminal):
+    def set_commands(*commands):
+        remaining = [*commands, None]
+        monkeypatch.setattr(cli.menu, "ask_command", lambda: remaining.pop(0))
+        monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+
+    return set_commands
+
+
+def test_menu_runs_commands_until_the_user_quits(guided, capture, answers, tmp_path, capsys):
+    output = tmp_path / "out.2fas"
+    source = capture(make_token())
+    guided(["check", str(tmp_path / "missing.json")], ["2fas", source, "-o", str(output)])
+    assert cli.main([]) == 0
+    assert "Cannot read the input file" in capsys.readouterr().err
+    assert output.exists()
+
+
+@pytest.mark.parametrize("leave_out", [True, False])
+def test_menu_asks_before_leaving_accounts_out(
+    guided, capture, answers, tmp_path, monkeypatch, leave_out
+):
+    monkeypatch.setattr(cli.menu, "confirm", lambda _question: leave_out)
+    output = tmp_path / "out.2fas"
+    source = capture(make_token("Good"), make_token("Broken", unique_iv="ff" * 16))
+    guided(["2fas", source, "-o", str(output)])
+    cli.main([])
+    assert output.exists() is leave_out
+
+
+def test_menu_needs_a_terminal(capsys):
+    assert cli.main([]) == 2
+    assert "usage:" in capsys.readouterr().out
+
+
 def test_warns_about_files_in_a_cloud_folder(
     capture, answers, terminal, tmp_path, monkeypatch, capsys
 ):
