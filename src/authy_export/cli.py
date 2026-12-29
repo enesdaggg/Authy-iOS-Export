@@ -18,6 +18,7 @@ from authy_export.models import Account
 from authy_export.passwords import check_export_password, generate_password, prompt_password
 from authy_export.samples import SAMPLE_ACCOUNTS, SAMPLE_PASSWORD
 from authy_export.storage import check_destination, read_json, write_new_file
+from authy_export.sync_folders import describe_sync_risk
 from authy_export.totp import generate_code
 
 AUTHY_FILE_HELP = "encrypted account list saved from mitmproxy (authenticator_tokens.json)"
@@ -92,7 +93,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _run_check(options: argparse.Namespace) -> int:
-    result = _decrypt_capture(read_json(options.capture))
+    result = _decrypt_capture(_read_file(options.capture))
     print("No file was written.")
     return EXIT_FAILURE if result.failures else EXIT_OK
 
@@ -104,13 +105,14 @@ def _run_export(options: argparse.Namespace) -> int:
             "A generated password is only shown in a terminal. "
             "Do not redirect the output, or use --choose-password."
         )
-    result = _decrypt_capture(read_json(options.capture))
+    result = _decrypt_capture(_read_file(options.capture))
     if result.failures and not options.skip_failed:
         raise ExportError("Nothing was exported. Use --skip-failed to leave these accounts out.")
 
     password = _choose_password() if options.choose_password else generate_password()
     write_new_file(options.output, options.format.export(result.accounts, password))
     print(f"\nSaved {len(result.accounts)} accounts to {options.output}")
+    _warn_about_sync(options.output)
     if not options.choose_password:
         print(f"\nExport password: {password}\n")
         print("Store it in your password manager. It is not saved and cannot be recovered.")
@@ -122,7 +124,7 @@ def _run_export(options: argparse.Namespace) -> int:
 def _run_codes(options: argparse.Namespace) -> int:
     if not _is_terminal():
         raise ExportError("Codes are only shown in a terminal. Do not redirect the output.")
-    loaded = _load_accounts(read_json(options.file))
+    loaded = _load_accounts(_read_file(options.file))
     if not loaded.accounts:
         raise InputError("The file has no usable account.")
     _print_codes(loaded.accounts)
@@ -145,6 +147,17 @@ def _run_sample(options: argparse.Namespace) -> int:
     print(f"Password: {SAMPLE_PASSWORD}")
     _print_codes(SAMPLE_ACCOUNTS)
     return EXIT_OK
+
+
+def _read_file(path: Path) -> dict[str, Any]:
+    document = read_json(path)
+    _warn_about_sync(path)
+    return document
+
+
+def _warn_about_sync(path: Path) -> None:
+    if risk := describe_sync_risk(path):
+        print(f"Warning: {risk}", file=sys.stderr)
 
 
 def _load_accounts(document: dict[str, Any]) -> DecryptionResult:

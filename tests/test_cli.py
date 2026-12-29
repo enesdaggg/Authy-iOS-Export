@@ -237,6 +237,17 @@ def test_codes_rejects_an_unknown_file(terminal, tmp_path, capsys):
     assert "neither" in capsys.readouterr().err
 
 
+def test_warns_about_files_in_a_cloud_folder(
+    capture, answers, terminal, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setenv("OneDrive", str(tmp_path))
+    output = tmp_path / "out.2fas"
+    assert cli.main(["2fas", capture(make_token()), "-o", str(output)]) == 0
+    errors = capsys.readouterr().err
+    assert "capture.json is in a folder that OneDrive may upload" in errors
+    assert "out.2fas is in a folder that OneDrive may upload" in errors
+
+
 def test_prompt_refuses_a_redirected_input(monkeypatch):
     monkeypatch.setattr(sys.stdin, "isatty", lambda: False, raising=False)
     with pytest.raises(AuthyExportError, match="interactive terminal"):
