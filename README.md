@@ -6,7 +6,7 @@
 
 <a href="README.tr.md"><img src="docs/images/flag-tr.svg" alt="" height="14"> Türkçe</a>
 
-Move your own Authy accounts to another authenticator app. Authy has no export feature, so this guide captures the encrypted account list that Authy downloads when you sign in on an iPhone or iPad. The `authy-export` tool then decrypts it with your backup password and creates an encrypted backup for [2FAS Auth](https://2fas.com) or [Aegis](https://getaegis.app).
+Move your own Authy accounts to another authenticator app. Authy has no export feature, so this guide captures the encrypted account list that Authy downloads when you sign in on an iPhone or iPad. The `authy-export` tool then decrypts it with your backup password and creates an encrypted backup for [2FAS Auth](https://2fas.com), [Aegis](https://getaegis.app) or [KeePassXC](https://keepassxc.org).
 
 - Decrypted seeds stay in memory. The only file the tool writes is a password-protected backup.
 - The tool works offline and never replaces an existing file.
@@ -18,7 +18,7 @@ Use it only with your own Authy account.
 flowchart LR
     A[Authy on iOS] -->|encrypted list| B[mitmproxy]
     B -->|authenticator_tokens.json| C[authy-export]
-    C -->|encrypted backup| D[2FAS Auth or Aegis]
+    C -->|encrypted backup| D[2FAS Auth, Aegis or KeePassXC]
 ```
 
 ## Commands
@@ -30,6 +30,7 @@ flowchart LR
 | `authy-export check authenticator_tokens.json` | Tests the backup password and lists accounts that cannot be decrypted |
 | `authy-export 2fas authenticator_tokens.json -o accounts.2fas` | Creates an encrypted backup for 2FAS Auth |
 | `authy-export aegis authenticator_tokens.json -o accounts.json` | Creates an encrypted backup for Aegis |
+| `authy-export keepassxc authenticator_tokens.json -o keepassxc.json` | Creates an encrypted file that KeePassXC can import |
 | `authy-export codes accounts.2fas` | Shows the current codes in a backup, so you can compare them with your apps. Also accepts `authenticator_tokens.json` |
 | `authy-export sample -o sample.2fas` | Creates a backup with invented accounts for a trial import |
 
@@ -113,6 +114,7 @@ Then create the backup for your new app:
 ```sh
 authy-export 2fas authenticator_tokens.json -o accounts.2fas
 authy-export aegis authenticator_tokens.json -o accounts.json
+authy-export keepassxc authenticator_tokens.json -o keepassxc.json
 ```
 
 The tool shows a generated export password once. Save it in your password manager and keep a second copy on paper, because nobody can recover it. To set your own password, add `--choose-password`.
@@ -125,6 +127,15 @@ To try the import before using real accounts, create a backup with invented ones
 2. In 2FAS, open the 2FAS Backup settings and import the file. In Aegis, use Settings > Import & Export. Enter the export password.
 3. On the computer, run `authy-export codes accounts.2fas`. It lists the current code of every account. Compare the list with the new app and with Authy.
 
+### KeePassXC
+
+KeePassXC on your computer can create the codes too. It stores the seeds as standard `otpauth://` addresses and can show each one as a QR code, so the copy does not depend on one phone app.
+
+1. In KeePassXC, open Database > Import… and select "Bitwarden (.json)". The tool uses this format because KeePassXC can read it encrypted. You do not need Bitwarden.
+2. Select `keepassxc.json`, enter the export password and import into a new database with its own password. If your two-factor codes are in the same database as your passwords, anyone who opens it has both.
+3. Right-click an entry and select TOTP > Show TOTP to see its code. The entry list only shows a clock icon.
+4. Compare the codes, then delete `keepassxc.json`. Its password is no longer needed. Keep a copy of the database on another device.
+
 The clocks of both devices must be correct. Keep Authy until every account matches.
 
 | App | Status |
@@ -132,6 +143,7 @@ The clocks of both devices must be correct. Keep Authy until every account match
 | 2FAS Auth on iOS | Import and codes checked on an iPhone with sample accounts, and a real account list imported, December 2026 |
 | 2FAS Auth on Android | Same file format, import not tested |
 | Aegis | Opens with the [decryption script](https://github.com/beemdevelopment/Aegis/blob/master/docs/decrypt.py) of the Aegis project, import in the app not tested |
+| KeePassXC 2.8.0 | Import and codes checked on Windows, December 2026 |
 
 ## Step 5: Clean up
 
@@ -172,4 +184,4 @@ To support another app, add a module with a `BackupFormat` to `src/authy_export/
 
 ## License
 
-[MIT](LICENSE). Authy is a trademark of Twilio. This project is not affiliated with Twilio, 2FAS or Aegis.
+[MIT](LICENSE). Authy is a trademark of Twilio. This project is not affiliated with Twilio, 2FAS, Aegis, KeePassXC or Bitwarden.

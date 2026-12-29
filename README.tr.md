@@ -6,7 +6,7 @@
 
 <a href="README.md"><img src="docs/images/flag-gb.svg" alt="" height="14"> English</a>
 
-Kendi Authy hesaplarını başka bir doğrulama uygulamasına taşı. Authy'nin dışa aktarma özelliği yok. Bu rehber, iPhone veya iPad'de oturum açarken Authy'nin indirdiği şifreli hesap listesini yakalamayı anlatır. `authy-export` aracı da bu listeyi yedek parolanla çözer ve [2FAS Auth](https://2fas.com) ya da [Aegis](https://getaegis.app) için şifreli bir yedek oluşturur.
+Kendi Authy hesaplarını başka bir doğrulama uygulamasına taşı. Authy'nin dışa aktarma özelliği yok. Bu rehber, iPhone veya iPad'de oturum açarken Authy'nin indirdiği şifreli hesap listesini yakalamayı anlatır. `authy-export` aracı da bu listeyi yedek parolanla çözer ve [2FAS Auth](https://2fas.com), [Aegis](https://getaegis.app) ya da [KeePassXC](https://keepassxc.org) için şifreli bir yedek oluşturur.
 
 - Çözülen anahtarlar bellekte kalır. Aracın yazdığı tek dosya parolayla korunan yedektir.
 - Araç çevrimdışı çalışır ve var olan bir dosyanın üzerine yazmaz.
@@ -18,7 +18,7 @@ Yalnızca kendi Authy hesabınla kullan.
 flowchart LR
     A["iOS'ta Authy"] -->|şifreli liste| B[mitmproxy]
     B -->|authenticator_tokens.json| C[authy-export]
-    C -->|şifreli yedek| D[2FAS Auth veya Aegis]
+    C -->|şifreli yedek| D[2FAS Auth, Aegis veya KeePassXC]
 ```
 
 ## Komutlar
@@ -30,6 +30,7 @@ flowchart LR
 | `authy-export check authenticator_tokens.json` | Yedek parolasını dener ve çözülemeyen hesapları listeler |
 | `authy-export 2fas authenticator_tokens.json -o hesaplar.2fas` | 2FAS Auth için şifreli yedek oluşturur |
 | `authy-export aegis authenticator_tokens.json -o hesaplar.json` | Aegis için şifreli yedek oluşturur |
+| `authy-export keepassxc authenticator_tokens.json -o keepassxc.json` | KeePassXC'nin içe aktarabildiği şifreli bir dosya oluşturur |
 | `authy-export codes hesaplar.2fas` | Yedekteki hesapların güncel kodlarını gösterir; uygulamalarınla karşılaştırabilirsin. `authenticator_tokens.json` ile de çalışır |
 | `authy-export sample -o sample.2fas` | İçe aktarmayı denemek için uydurma hesaplarla yedek oluşturur |
 
@@ -113,6 +114,7 @@ Sonra yeni uygulaman için yedeği oluştur:
 ```sh
 authy-export 2fas authenticator_tokens.json -o hesaplar.2fas
 authy-export aegis authenticator_tokens.json -o hesaplar.json
+authy-export keepassxc authenticator_tokens.json -o keepassxc.json
 ```
 
 Araç, ürettiği yedek dosyası parolasını bir kez gösterir. Parola yöneticine kaydet ve bir kopyasını kâğıtta sakla, çünkü bu parolayı kimse kurtaramaz. Kendi parolanı belirlemek için `--choose-password` ekle.
@@ -125,6 +127,15 @@ Gerçek hesaplardan önce içe aktarmayı denemek istersen uydurma hesaplarla bi
 2. 2FAS'ta 2FAS yedekleme ayarlarını açıp dosyayı içe aktar. Aegis'te ayarlardaki içe/dışa aktarma bölümünü kullan. Yedek dosyasının parolasını gir.
 3. Bilgisayarda `authy-export codes hesaplar.2fas` komutunu çalıştır. Her hesabın güncel kodunu listeler. Listeyi yeni uygulamayla ve Authy ile karşılaştır.
 
+### KeePassXC
+
+Kodları bilgisayarındaki KeePassXC de üretebilir. Anahtarları standart `otpauth://` adresleri olarak saklar ve her birini QR kod olarak gösterebilir. Böylece bu kopya tek bir telefon uygulamasına bağlı kalmaz.
+
+1. KeePassXC'de Veri tabanı > İçe aktar… bölümünü aç ve "Bitwarden (.json)" seçeneğini işaretle. Araç bu biçimi, KeePassXC şifreli hâlini okuyabildiği için kullanır. Bitwarden'a ihtiyacın yok.
+2. `keepassxc.json` dosyasını seç, yedek dosyasının parolasını gir ve hesapları kendi parolası olan yeni bir veritabanına aktar. İki adımlı doğrulama kodların şifrelerinle aynı veritabanında durursa onu açan kişi ikisine de ulaşır.
+3. Kodu görmek için kayda sağ tıkla ve Tek kullanımlık parola > Tek kullanımlık parolayı görüntüle seçeneğini aç. Kayıt listesinde yalnızca bir saat simgesi görünür.
+4. Kodları karşılaştır, sonra `keepassxc.json` dosyasını sil. Bu dosyanın parolasına artık gerek kalmaz. Veritabanının bir kopyasını başka bir cihazda sakla.
+
 İki cihazın da saati doğru olmalı. Bütün hesaplar eşleşene kadar Authy'yi silme.
 
 | Uygulama | Durum |
@@ -132,6 +143,7 @@ Gerçek hesaplardan önce içe aktarmayı denemek istersen uydurma hesaplarla bi
 | iOS için 2FAS Auth | İçe aktarma ve kodlar, Aralık 2026'da bir iPhone'da örnek hesaplarla denendi; gerçek bir hesap listesi de içe aktarıldı |
 | Android için 2FAS Auth | Dosya formatı aynı, içe aktarma denenmedi |
 | Aegis | Aegis projesinin [çözme betiğiyle](https://github.com/beemdevelopment/Aegis/blob/master/docs/decrypt.py) açılıyor, uygulamada içe aktarma denenmedi |
+| KeePassXC 2.8.0 | İçe aktarma ve kodlar, Aralık 2026'da Windows'ta denendi |
 
 ## 5. adım: Temizlik
 
@@ -160,4 +172,4 @@ Yöntem root'suz Android cihazlarda çalışmaz, çünkü Android'deki Authy yal
 
 ## Lisans
 
-[MIT](LICENSE). Authy, Twilio'nun ticari markasıdır. Bu projenin Twilio, 2FAS veya Aegis ile bir bağlantısı yoktur. Geliştirme notları [İngilizce README](README.md#development) dosyasındadır.
+[MIT](LICENSE). Authy, Twilio'nun ticari markasıdır. Bu projenin Twilio, 2FAS, Aegis, KeePassXC veya Bitwarden ile bir bağlantısı yoktur. Geliştirme notları [İngilizce README](README.md#development) dosyasındadır.
