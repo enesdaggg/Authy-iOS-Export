@@ -4,7 +4,7 @@
 
 - Rename the project to Authy-iOS-Export.
 - Add the `authy-export` command, which decrypts a capture in memory.
-- Add encrypted backups for 2FAS Auth and Aegis.
+- Add encrypted backups for 2FAS Auth and Aegis, and an encrypted import file for KeePassXC.
 - Add `check` to test a backup password, `codes` to compare codes, and `sample` to try an import with invented accounts.
 - Remove `decrypt.py`, which saved seeds in plain text and reported success after a wrong password.
 - List accounts that cannot be decrypted, with a likely cause for each.
