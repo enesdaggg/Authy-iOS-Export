@@ -8,5 +8,6 @@
 - Add `check` to test a backup password, `codes` to compare codes, and `sample` to try an import with invented accounts.
 - Remove `decrypt.py`, which saved seeds in plain text and reported success after a wrong password.
 - List accounts that cannot be decrypted, with a likely cause for each.
+- Read long seeds, which Authy sends as Base64 text with line breaks.
 - Rewrite the guide, with cleanup steps and a Turkish version.
 - Run tests, type checks and a vulnerability scan on GitHub Actions.

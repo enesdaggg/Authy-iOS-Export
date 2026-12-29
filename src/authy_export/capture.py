@@ -99,14 +99,17 @@ def _parse_salt(value: Any) -> bytes:
 
 
 def _parse_ciphertext(value: Any) -> bytes:
+    if value is None or value == "":
+        raise InputError('missing "encrypted_seed" value')
     if not isinstance(value, str):
-        raise _invalid("encrypted_seed")
+        raise InputError('invalid "encrypted_seed" value')
     try:
-        ciphertext = base64.b64decode(value, validate=True)
+        # Authy splits the Base64 text of long seeds into lines.
+        ciphertext = base64.b64decode("".join(value.split()), validate=True)
     except (binascii.Error, ValueError):
-        raise _invalid("encrypted_seed") from None
+        raise InputError('invalid "encrypted_seed" value') from None
     if not ciphertext or len(ciphertext) % AES_BLOCK_SIZE:
-        raise _invalid("encrypted_seed")
+        raise InputError('invalid "encrypted_seed" value')
     return ciphertext
 
 
