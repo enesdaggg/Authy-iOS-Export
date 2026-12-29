@@ -89,7 +89,22 @@ def _build_parser() -> argparse.ArgumentParser:
     sample.add_argument("-o", "--output", type=Path, required=True, help="new backup file")
     sample.add_argument("--app", choices=FORMATS, default="2fas", help="default: %(default)s")
     sample.set_defaults(run=_run_sample)
+
+    gui = commands.add_parser("gui", help="open a window instead of using the terminal")
+    gui.set_defaults(run=_run_gui)
     return parser
+
+
+def _run_gui(_options: argparse.Namespace) -> int:
+    try:
+        # Some Linux distributions install Python without Tk.
+        from authy_export import gui
+    except ImportError:
+        raise AuthyExportError(
+            "This Python has no Tk. Install it (python3-tk on Debian and Ubuntu)."
+        ) from None
+    gui.run()
+    return EXIT_OK
 
 
 def _run_check(options: argparse.Namespace) -> int:
