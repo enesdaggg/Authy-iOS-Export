@@ -34,8 +34,10 @@ sys.addaudithook(_record)
 
 
 @pytest.fixture
-def audit():
+def audit(monkeypatch):
     global _audit
+    # Python may otherwise cache a module it imports for the first time during a test.
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
     _audit = []
     yield _audit
     _audit = None
