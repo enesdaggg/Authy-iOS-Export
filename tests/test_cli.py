@@ -248,6 +248,13 @@ def test_warns_about_files_in_a_cloud_folder(
     assert "out.2fas is in a folder that OneDrive may upload" in errors
 
 
+def test_missing_tk_is_explained(monkeypatch, capsys):
+    monkeypatch.setitem(sys.modules, "authy_export.gui", None)
+    monkeypatch.delattr("authy_export.gui", raising=False)
+    assert cli.main(["gui"]) == 1
+    assert "no Tk" in capsys.readouterr().err
+
+
 def test_prompt_refuses_a_redirected_input(monkeypatch):
     monkeypatch.setattr(sys.stdin, "isatty", lambda: False, raising=False)
     with pytest.raises(AuthyExportError, match="interactive terminal"):
